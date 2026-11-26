@@ -1,0 +1,32 @@
+version: '3.8'
+
+services:
+  zapswap:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: zapswap:latest
+    container_name: zapswap-server
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    environment:
+      - PORT=8000
+      - W=384
+      - H=384
+      - STEPS=4
+      - STRENGTH=0.55
+      - TEMPORAL_SMOOTH=0.35
+      - MODEL_DIR=/data/models
+      - HF_HOME=/data/hf
+    volumes:
+      - ./data/models:/data/models
+      - ./data/hf:/data/hf
+      - ./configs:/app/configs
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]

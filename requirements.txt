@@ -1,0 +1,42 @@
+# ZapSwap 服务端依赖清单
+# 提示: 推荐使用 bash deploy.sh 分步安装以防止 pip 解析依赖锁死
+
+# 基础数值计算 (务必锁定 1.26.x，防 2.x 兼容问题)
+numpy==1.26.4
+scipy>=1.11.0
+scikit-image>=0.21.0
+
+# 深度学习与扩散模型生态
+diffusers>=0.27.0
+transformers>=4.38.0
+accelerate>=0.27.0
+safetensors>=0.4.2
+einops>=0.7.0
+timm>=0.9.12
+kornia>=0.7.1
+
+# 计算机视觉与分割
+opencv-python-headless>=4.8.0
+pillow>=10.0.0
+protobuf>=3.20.0
+onnx>=1.15.0
+onnxruntime-gpu>=1.17.0
+rembg>=2.0.55
+controlnet-aux>=0.0.7
+
+# 音频与 RVC 实时变声
+soundfile>=0.12.1
+librosa>=0.10.1
+sounddevice>=0.4.6
+torchcrepe>=0.0.22
+praat-parselmouth>=0.4.3
+faiss-cpu>=1.7.4
+
+# API 服务与异步流处理
+fastapi>=0.110.0
+uvicorn[standard]>=0.28.0
+websockets>=12.0
+aiohttp>=3.9.0
+python-multipart>=0.0.9
+orjson>=3.9.15
+requests>=2.31.0

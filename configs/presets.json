@@ -1,0 +1,88 @@
+{
+  "presets": {
+    "realistic": {
+      "name": "写实真人 (Realistic)",
+      "description": "保持真实质感与光影，适合真人置换与自然穿搭",
+      "width": 384,
+      "height": 384,
+      "steps": 4,
+      "strength": 0.50,
+      "guidance": 0.0,
+      "temporal_smooth": 0.40,
+      "color_transfer": true,
+      "prompt": "a realistic person, high detailed face, natural skin texture, 8k uhd, photorealistic, cinematic lighting",
+      "negative": "cartoon, 3d, anime, blurry, distorted, deformed body, bad anatomy",
+      "audio_pitch": 0.0
+    },
+    "anime": {
+      "name": "二次元动漫 (Anime Style)",
+      "description": "动漫立绘质感，轮廓清晰色彩鲜明",
+      "width": 384,
+      "height": 384,
+      "steps": 4,
+      "strength": 0.65,
+      "guidance": 0.0,
+      "temporal_smooth": 0.35,
+      "color_transfer": true,
+      "prompt": "anime style character, 2d illustration, highly detailed, vibrant colors, clean lineart, makoto shinkai aesthetic",
+      "negative": "photorealistic, real life photo, noisy, blurry, lowres",
+      "audio_pitch": 4.0
+    },
+    "cyberpunk": {
+      "name": "赛博朋克 (Cyberpunk)",
+      "description": "未来科技霓虹机能风，炫目光影",
+      "width": 384,
+      "height": 384,
+      "steps": 4,
+      "strength": 0.60,
+      "guidance": 0.0,
+      "temporal_smooth": 0.35,
+      "color_transfer": true,
+      "prompt": "cyberpunk style person, neon lights, futuristic cybernetic gear, reflective visor, high tech sci-fi city atmosphere",
+      "negative": "vintage, historical, blurry, dull colors, low quality",
+      "audio_pitch": -2.0
+    },
+    "vtuber": {
+      "name": "虚拟主播 (VTuber)",
+      "description": "Live2D 萌系虚拟形象，适合直播串流",
+      "width": 384,
+      "height": 384,
+      "steps": 3,
+      "strength": 0.58,
+      "guidance": 0.0,
+      "temporal_smooth": 0.45,
+      "color_transfer": true,
+      "prompt": "cute vtuber virtual streamer avatar, stylized 3d anime character, smooth shading, expressive eyes, soft studio lighting",
+      "negative": "creepy, realistic skin pores, rough, messy, blurry",
+      "audio_pitch": 5.0
+    },
+    "speed_256": {
+      "name": "极速电竞档 (Ultra Fast 256)",
+      "description": "针对低显存或需要 20+ FPS 极限流畅度的配置",
+      "width": 256,
+      "height": 256,
+      "steps": 2,
+      "strength": 0.45,
+      "guidance": 0.0,
+      "temporal_smooth": 0.25,
+      "color_transfer": true,
+      "prompt": "a clean character, sharp details, best quality",
+      "negative": "blurry, low quality, artifacts",
+      "audio_pitch": 0.0
+    },
+    "quality_512": {
+      "name": "高清画质档 (Quality 512)",
+      "description": "适合 RTX 4090 / 3090，获得精细发丝与服饰纹理",
+      "width": 512,
+      "height": 512,
+      "steps": 4,
+      "strength": 0.55,
+      "guidance": 0.0,
+      "temporal_smooth": 0.35,
+      "color_transfer": true,
+      "prompt": "masterpiece, best quality, highly detailed person, intricate clothing details, sharp focus, 8k",
+      "negative": "worst quality, low quality, blurry, deformed",
+      "audio_pitch": 0.0
+    }
+  }
+}

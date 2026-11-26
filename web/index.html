@@ -1,0 +1,512 @@
+<!DOCTYPE html>
+<html lang="zh-CN" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ZapSwap — 实时人物替换 + 变声控制台</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <style>
+    body {
+      background-color: #0b0f19;
+      color: #e2e8f0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    }
+    .panel {
+      background: rgba(17, 24, 39, 0.85);
+      border: 1px solid rgba(55, 65, 81, 0.5);
+      backdrop-filter: blur(12px);
+    }
+    .gradient-text {
+      background: linear-gradient(135deg, #38bdf8 0%, #818cf8 50%, #c084fc 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .glow-cyan {
+      box-shadow: 0 0 20px rgba(56, 189, 248, 0.2);
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- 顶部导航 -->
+  <header class="panel border-b border-gray-800 px-6 py-4 flex items-center justify-between sticky top-0 z-50">
+    <div class="flex items-center space-x-3">
+      <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-cyan-500 via-indigo-500 to-purple-500 flex items-center justify-center text-white font-bold text-xl shadow-lg">
+        ⚡
+      </div>
+      <div>
+        <h1 class="text-xl font-bold tracking-tight flex items-center gap-2">
+          <span class="gradient-text font-black">ZapSwap</span>
+          <span class="text-xs px-2 py-0.5 rounded-full bg-cyan-950 text-cyan-400 border border-cyan-800 font-mono">v2.0 Web Live</span>
+        </h1>
+        <p class="text-xs text-gray-400">实时人物替换 (Diffusion) + 变声 (RVC)</p>
+      </div>
+    </div>
+
+    <!-- 顶部状态指示栏 -->
+    <div class="flex items-center gap-4 text-xs font-mono">
+      <div class="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-gray-900 border border-gray-800">
+        <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse" id="status-dot"></span>
+        <span id="gpu-text" class="text-gray-300">GPU: 检测中...</span>
+        <span id="vram-text" class="text-gray-500">| -- GB</span>
+      </div>
+      <div class="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-gray-900 border border-gray-800">
+        <i class="fa-solid fa-gauge-high text-cyan-400"></i>
+        <span id="fps-counter" class="text-emerald-400 font-bold">0.0 FPS</span>
+        <span id="latency-counter" class="text-gray-400">(0 ms)</span>
+      </div>
+      <button id="btn-toggle-stream" class="px-4 py-2 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white font-medium transition shadow-lg flex items-center gap-2">
+        <i class="fa-solid fa-play"></i> <span>开启摄像头与推流</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- 主体工作区 -->
+  <main class="flex-1 p-6 grid grid-cols-1 lg:grid-cols-12 gap-6 max-w-[1800px] w-full mx-auto">
+
+    <!-- 左侧/中间：双路视频画面展示 (8 列) -->
+    <div class="lg:col-span-8 flex flex-col gap-6">
+
+      <!-- 视频画面网格 -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <!-- 实时输入画面 -->
+        <div class="panel rounded-2xl p-4 flex flex-col">
+          <div class="flex items-center justify-between mb-3 text-sm font-medium text-gray-300">
+            <span class="flex items-center gap-2">
+              <i class="fa-solid fa-camera text-blue-400"></i> 本地摄像头 / 输入
+            </span>
+            <span id="cam-resolution" class="text-xs text-gray-500 font-mono">384x384</span>
+          </div>
+          <div class="relative aspect-square bg-gray-950 rounded-xl overflow-hidden border border-gray-800 flex items-center justify-center">
+            <video id="local-video" autoplay playsinline muted class="w-full h-full object-cover"></video>
+            <div id="local-placeholder" class="absolute inset-0 flex flex-col items-center justify-center text-gray-600">
+              <i class="fa-solid fa-video-slash text-4xl mb-2"></i>
+              <span class="text-xs">摄像头尚未启动</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- AI 实时替换输出画面 -->
+        <div class="panel rounded-2xl p-4 flex flex-col glow-cyan">
+          <div class="flex items-center justify-between mb-3 text-sm font-medium text-gray-300">
+            <span class="flex items-center gap-2">
+              <i class="fa-solid fa-wand-magic-sparkles text-purple-400"></i> AI 实时替换效果
+            </span>
+            <div class="flex items-center gap-2">
+              <span class="text-xs px-2 py-0.5 rounded bg-purple-950 text-purple-300 border border-purple-800 font-mono" id="current-preset-badge">Default</span>
+              <button id="btn-snapshot" class="text-xs text-gray-400 hover:text-white px-2 py-0.5 rounded hover:bg-gray-800 transition" title="保存当前画面">
+                <i class="fa-solid fa-camera-retro"></i>
+              </button>
+            </div>
+          </div>
+          <div class="relative aspect-square bg-gray-950 rounded-xl overflow-hidden border border-purple-900/50 flex items-center justify-center">
+            <canvas id="output-canvas" class="w-full h-full object-cover"></canvas>
+            <div id="output-placeholder" class="absolute inset-0 flex flex-col items-center justify-center text-gray-600">
+              <i class="fa-solid fa-sparkles text-4xl mb-2 text-purple-600/50"></i>
+              <span class="text-xs">等待推流输出...</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 底部性能与时序分解 -->
+      <div class="panel rounded-2xl p-4">
+        <h3 class="text-xs font-semibold text-gray-400 mb-3 flex items-center gap-2">
+          <i class="fa-solid fa-stopwatch text-cyan-400"></i> 端到端延迟分解 (Latency Breakdown)
+        </h3>
+        <div class="grid grid-cols-2 sm:grid-cols-5 gap-3 text-xs font-mono">
+          <div class="p-2.5 rounded-lg bg-gray-900/80 border border-gray-800">
+            <div class="text-gray-500 mb-1">上行传输</div>
+            <div id="ms-network" class="text-cyan-400 font-bold">~15 ms</div>
+          </div>
+          <div class="p-2.5 rounded-lg bg-gray-900/80 border border-gray-800">
+            <div class="text-gray-500 mb-1">人体分割 (RMBG)</div>
+            <div id="ms-segment" class="text-blue-400 font-bold">~8 ms</div>
+          </div>
+          <div class="p-2.5 rounded-lg bg-gray-900/80 border border-gray-800">
+            <div class="text-gray-500 mb-1">扩散生成 (SD)</div>
+            <div id="ms-inference" class="text-purple-400 font-bold">~35 ms</div>
+          </div>
+          <div class="p-2.5 rounded-lg bg-gray-900/80 border border-gray-800">
+            <div class="text-gray-500 mb-1">变声处理 (RVC)</div>
+            <div id="ms-audio" class="text-emerald-400 font-bold">~10 ms</div>
+          </div>
+          <div class="p-2.5 rounded-lg bg-gray-900/80 border border-gray-800">
+            <div class="text-gray-500 mb-1">总计端到端</div>
+            <div id="ms-e2e" class="text-yellow-400 font-bold">~68 ms</div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- 右侧：控制面板与预设调参 (4 列) -->
+    <div class="lg:col-span-4 flex flex-col gap-6">
+
+      <!-- 参考形象上传卡片 -->
+      <div class="panel rounded-2xl p-5">
+        <h2 class="text-sm font-semibold text-gray-200 mb-3 flex items-center justify-between">
+          <span class="flex items-center gap-2"><i class="fa-solid fa-image text-cyan-400"></i> 目标参考图 (Reference Image)</span>
+          <span class="text-xs text-gray-500">点击或拖拽上传</span>
+        </h2>
+        <div id="drop-zone" class="border-2 border-dashed border-gray-700 hover:border-cyan-500 rounded-xl p-4 text-center cursor-pointer transition flex flex-col items-center justify-center min-h-[140px] bg-gray-900/40 relative overflow-hidden">
+          <input type="file" id="ref-file-input" accept="image/*" class="hidden">
+          <img id="ref-preview" class="hidden absolute inset-0 w-full h-full object-cover opacity-90 hover:opacity-100 transition" alt="Ref Preview">
+          <div id="drop-prompt" class="flex flex-col items-center">
+            <i class="fa-solid fa-cloud-arrow-up text-3xl text-gray-500 mb-2"></i>
+            <span class="text-xs text-gray-300 font-medium">上传目标角色形象图</span>
+            <span class="text-[10px] text-gray-500 mt-1">支持 JPG / PNG，建议全身或半身纯色正面</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 风格预设选择 -->
+      <div class="panel rounded-2xl p-5">
+        <h2 class="text-sm font-semibold text-gray-200 mb-3 flex items-center gap-2">
+          <i class="fa-solid fa-palette text-purple-400"></i> 风格预设 (One-Click Presets)
+        </h2>
+        <div class="grid grid-cols-2 gap-2" id="preset-container">
+          <button data-preset="realistic" class="preset-btn px-3 py-2 rounded-lg bg-gray-800 hover:bg-gray-700 text-xs font-medium text-left border border-gray-700 hover:border-cyan-500 transition">
+            <div class="font-bold text-gray-200">写实真人</div>
+            <div class="text-[10px] text-gray-400">逼真质感 / 自然</div>
+          </button>
+          <button data-preset="anime" class="preset-btn px-3 py-2 rounded-lg bg-gray-800 hover:bg-gray-700 text-xs font-medium text-left border border-gray-700 hover:border-cyan-500 transition">
+            <div class="font-bold text-gray-200">二次元动漫</div>
+            <div class="text-[10px] text-gray-400">立绘线条 / 萌系</div>
+          </button>
+          <button data-preset="cyberpunk" class="preset-btn px-3 py-2 rounded-lg bg-gray-800 hover:bg-gray-700 text-xs font-medium text-left border border-gray-700 hover:border-cyan-500 transition">
+            <div class="font-bold text-gray-200">赛博朋克</div>
+            <div class="text-[10px] text-gray-400">未来机能 / 霓虹</div>
+          </button>
+          <button data-preset="vtuber" class="preset-btn px-3 py-2 rounded-lg bg-gray-800 hover:bg-gray-700 text-xs font-medium text-left border border-gray-700 hover:border-cyan-500 transition">
+            <div class="font-bold text-gray-200">虚拟主播</div>
+            <div class="text-[10px] text-gray-400">VTuber 质感</div>
+          </button>
+          <button data-preset="speed_256" class="preset-btn px-3 py-2 rounded-lg bg-gray-800 hover:bg-gray-700 text-xs font-medium text-left border border-gray-700 hover:border-cyan-500 transition">
+            <div class="font-bold text-gray-200">极速电竞档</div>
+            <div class="text-[10px] text-gray-400">256p / 25+ FPS</div>
+          </button>
+          <button data-preset="quality_512" class="preset-btn px-3 py-2 rounded-lg bg-gray-800 hover:bg-gray-700 text-xs font-medium text-left border border-gray-700 hover:border-cyan-500 transition">
+            <div class="font-bold text-gray-200">高清画质档</div>
+            <div class="text-[10px] text-gray-400">512p / RTX 4090</div>
+          </button>
+        </div>
+      </div>
+
+      <!-- 参数调节 -->
+      <div class="panel rounded-2xl p-5 flex flex-col gap-4">
+        <h2 class="text-sm font-semibold text-gray-200 flex items-center justify-between">
+          <span class="flex items-center gap-2"><i class="fa-solid fa-sliders text-cyan-400"></i> 实时微调控制</span>
+          <button id="btn-save-cfg" class="text-xs text-cyan-400 hover:text-cyan-300 font-mono">保存配置</button>
+        </h2>
+
+        <!-- 重绘强度 -->
+        <div>
+          <div class="flex justify-between text-xs text-gray-400 mb-1">
+            <span>重绘幅度 (Strength)</span>
+            <span id="val-strength" class="font-mono text-cyan-400">0.55</span>
+          </div>
+          <input id="slider-strength" type="range" min="0.2" max="0.9" step="0.05" value="0.55" class="w-full accent-cyan-500 cursor-pointer">
+        </div>
+
+        <!-- 时序去闪烁平滑 -->
+        <div>
+          <div class="flex justify-between text-xs text-gray-400 mb-1">
+            <span>抗闪烁平滑 (Anti-Flicker)</span>
+            <span id="val-smooth" class="font-mono text-cyan-400">0.35</span>
+          </div>
+          <input id="slider-smooth" type="range" min="0.0" max="0.8" step="0.05" value="0.35" class="w-full accent-cyan-500 cursor-pointer">
+        </div>
+
+        <!-- 生成步数 -->
+        <div>
+          <div class="flex justify-between text-xs text-gray-400 mb-1">
+            <span>推理步数 (Steps)</span>
+            <span id="val-steps" class="font-mono text-cyan-400">4</span>
+          </div>
+          <input id="slider-steps" type="range" min="1" max="8" step="1" value="4" class="w-full accent-cyan-500 cursor-pointer">
+        </div>
+
+        <div class="border-t border-gray-800 my-1"></div>
+
+        <!-- 音频与变声控制 -->
+        <h3 class="text-xs font-semibold text-gray-300 flex items-center gap-2">
+          <i class="fa-solid fa-microphone text-emerald-400"></i> RVC 实时变声
+        </h3>
+        <div>
+          <div class="flex justify-between text-xs text-gray-400 mb-1">
+            <span>变调半音 (Pitch Shift)</span>
+            <span id="val-pitch" class="font-mono text-emerald-400">+0.0 (原声)</span>
+          </div>
+          <input id="slider-pitch" type="range" min="-12" max="12" step="1" value="0" class="w-full accent-emerald-500 cursor-pointer">
+          <div class="flex justify-between text-[10px] text-gray-500 mt-1">
+            <span>-12 男低音</span>
+            <span>0</span>
+            <span>+12 女高音</span>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-between text-xs text-gray-300 pt-2">
+          <span>启用变声处理</span>
+          <label class="relative inline-flex items-center cursor-pointer">
+            <input type="checkbox" id="check-audio-enable" class="sr-only peer" checked>
+            <div class="w-9 h-5 bg-gray-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-emerald-600"></div>
+          </label>
+        </div>
+
+        <!-- 提示词输入 -->
+        <div class="pt-2">
+          <label class="text-xs text-gray-400 block mb-1">正向提示词 (Prompt)</label>
+          <textarea id="input-prompt" rows="2" class="w-full bg-gray-900 border border-gray-700 rounded-lg p-2 text-xs text-gray-200 focus:outline-none focus:border-cyan-500 font-mono resize-none"></textarea>
+        </div>
+      </div>
+
+    </div>
+
+  </main>
+
+  <script>
+    // ---------------- 变量与状态 ----------------
+    let ws = null;
+    let localStream = null;
+    let isStreaming = false;
+    let videoTrack = null;
+    let imageCapture = null;
+    let currentConfig = {};
+    let framesSent = 0;
+    let lastFpsTs = performance.now();
+
+    const videoEl = document.getElementById("local-video");
+    const canvasEl = document.getElementById("output-canvas");
+    const ctx = canvasEl.getContext("2d");
+    const btnToggle = document.getElementById("btn-toggle-stream");
+
+    // ---------------- 初始化状态拉取 ----------------
+    async function fetchStatus() {
+      try {
+        const res = await fetch("/status");
+        if (res.ok) {
+          const data = await res.json();
+          document.getElementById("gpu-text").textContent = `GPU: ${data.gpu || "CPU/模拟"}`;
+          document.getElementById("vram-text").textContent = `| 显存 ${data.vram_used_gb || 0}/${data.vram_total_gb || 0}GB`;
+          if (data.config) {
+            currentConfig = data.config;
+            document.getElementById("slider-strength").value = data.config.strength || 0.55;
+            document.getElementById("val-strength").textContent = data.config.strength || 0.55;
+            document.getElementById("slider-smooth").value = data.config.temporal_smooth || 0.35;
+            document.getElementById("val-smooth").textContent = data.config.temporal_smooth || 0.35;
+            document.getElementById("slider-steps").value = data.config.steps || 4;
+            document.getElementById("val-steps").textContent = data.config.steps || 4;
+            document.getElementById("input-prompt").value = data.config.prompt || "";
+          }
+        }
+      } catch (e) {
+        console.warn("fetchStatus error", e);
+      }
+    }
+    fetchStatus();
+
+    // ---------------- WebSocket 推流交互 ----------------
+    function initWebSocket() {
+      const loc = window.location;
+      const wsProto = loc.protocol === "https:" ? "wss:" : "ws:";
+      const wsUrl = `${wsProto}//${loc.host}/ws`;
+
+      ws = new WebSocket(wsUrl);
+
+      ws.onopen = () => {
+        document.getElementById("status-dot").className = "w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse";
+        console.log("WebSocket connected:", wsUrl);
+      };
+
+      ws.onmessage = (evt) => {
+        try {
+          const data = JSON.parse(evt.data);
+          if (data.frame) {
+            const img = new Image();
+            img.onload = () => {
+              canvasEl.width = img.width;
+              canvasEl.height = img.height;
+              ctx.drawImage(img, 0, 0);
+              document.getElementById("output-placeholder").classList.add("hidden");
+            };
+            img.src = "data:image/jpeg;base64," + data.frame;
+          }
+        } catch (e) {
+          console.error("Frame parse error:", e);
+        }
+      };
+
+      ws.onclose = () => {
+        document.getElementById("status-dot").className = "w-2.5 h-2.5 rounded-full bg-red-500";
+        if (isStreaming) {
+          setTimeout(initWebSocket, 2000);
+        }
+      };
+    }
+
+    // ---------------- 摄像头采集与推帧循环 ----------------
+    async function startCamera() {
+      try {
+        localStream = await navigator.mediaDevices.getUserMedia({
+          video: { width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 30 } },
+          audio: false
+        });
+        videoEl.srcObject = localStream;
+        document.getElementById("local-placeholder").classList.add("hidden");
+        initWebSocket();
+        isStreaming = true;
+        btnToggle.innerHTML = `<i class="fa-solid fa-stop"></i> <span>停止推流</span>`;
+        btnToggle.className = "px-4 py-2 rounded-lg bg-red-600 hover:bg-red-500 text-white font-medium transition shadow-lg flex items-center gap-2";
+
+        // 创建临时画布用于捕获帧
+        const captureCanvas = document.createElement("canvas");
+        const captureCtx = captureCanvas.getContext("2d");
+
+        const pushFrame = () => {
+          if (!isStreaming) return;
+          if (videoEl.videoWidth > 0 && ws && ws.readyState === WebSocket.OPEN) {
+            const w = currentConfig.w || 384;
+            const h = currentConfig.h || 384;
+            captureCanvas.width = w;
+            captureCanvas.height = h;
+            captureCtx.drawImage(videoEl, 0, 0, w, h);
+
+            const b64 = captureCanvas.toDataURL("image/jpeg", 0.8).split(",")[1];
+            ws.send(JSON.stringify({ frame: b64 }));
+
+            framesSent++;
+            const now = performance.now();
+            if (now - lastFpsTs >= 1000) {
+              const fps = ((framesSent * 1000) / (now - lastFpsTs)).toFixed(1);
+              document.getElementById("fps-counter").textContent = `${fps} FPS`;
+              document.getElementById("latency-counter").textContent = `(~${Math.round(1000 / Math.max(fps, 1))} ms)`;
+              framesSent = 0;
+              lastFpsTs = now;
+            }
+          }
+          // 约 25~30 FPS 的采集频率
+          setTimeout(pushFrame, 35);
+        };
+        setTimeout(pushFrame, 500);
+
+      } catch (err) {
+        alert("无法访问摄像头: " + err.message);
+      }
+    }
+
+    function stopCamera() {
+      isStreaming = false;
+      if (localStream) {
+        localStream.getTracks().forEach(t => t.stop());
+      }
+      if (ws) ws.close();
+      btnToggle.innerHTML = `<i class="fa-solid fa-play"></i> <span>开启摄像头与推流</span>`;
+      btnToggle.className = "px-4 py-2 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white font-medium transition shadow-lg flex items-center gap-2";
+      document.getElementById("local-placeholder").classList.remove("hidden");
+    }
+
+    btnToggle.addEventListener("click", () => {
+      if (isStreaming) stopCamera();
+      else startCamera();
+    });
+
+    // ---------------- 参考图上传 ----------------
+    const dropZone = document.getElementById("drop-zone");
+    const fileInput = document.getElementById("ref-file-input");
+    const refPreview = document.getElementById("ref-preview");
+    const dropPrompt = document.getElementById("drop-prompt");
+
+    dropZone.addEventListener("click", () => fileInput.click());
+    fileInput.addEventListener("change", (e) => {
+      if (e.target.files.length) uploadRefImage(e.target.files[0]);
+    });
+
+    dropZone.addEventListener("dragover", (e) => { e.preventDefault(); dropZone.classList.add("border-cyan-500"); });
+    dropZone.addEventListener("dragleave", () => dropZone.classList.remove("border-cyan-500"));
+    dropZone.addEventListener("drop", (e) => {
+      e.preventDefault();
+      dropZone.classList.remove("border-cyan-500");
+      if (e.dataTransfer.files.length) uploadRefImage(e.dataTransfer.files[0]);
+    });
+
+    function uploadRefImage(file) {
+      const reader = new FileReader();
+      reader.onload = async (e) => {
+        const b64 = e.target.result;
+        refPreview.src = b64;
+        refPreview.classList.remove("hidden");
+        dropPrompt.classList.add("hidden");
+
+        const res = await fetch("/reference", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ image: b64 })
+        });
+        if (res.ok) {
+          console.log("Reference image uploaded successfully");
+        }
+      };
+      reader.readAsDataURL(file);
+    }
+
+    // ---------------- 滑块与控制绑定 ----------------
+    const bindSlider = (id, valId, key) => {
+      const slider = document.getElementById(id);
+      const val = document.getElementById(valId);
+      slider.addEventListener("input", (e) => {
+        val.textContent = e.target.value;
+      });
+      slider.addEventListener("change", async (e) => {
+        const payload = {};
+        payload[key] = parseFloat(e.target.value);
+        await fetch("/config", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+      });
+    };
+    bindSlider("slider-strength", "val-strength", "strength");
+    bindSlider("slider-smooth", "val-smooth", "temporal_smooth");
+    bindSlider("slider-steps", "val-steps", "steps");
+
+    // 音调控制
+    const pitchSlider = document.getElementById("slider-pitch");
+    const pitchVal = document.getElementById("val-pitch");
+    pitchSlider.addEventListener("input", (e) => {
+      const v = parseFloat(e.target.value);
+      pitchVal.textContent = (v >= 0 ? "+" : "") + v + (v === 0 ? " (原声)" : " 半音");
+    });
+    pitchSlider.addEventListener("change", async (e) => {
+      await fetch("/audio/config", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ pitch_shift: parseFloat(e.target.value) })
+      });
+    });
+
+    // 预设点击切换
+    document.querySelectorAll(".preset-btn").forEach(btn => {
+      btn.addEventListener("click", async () => {
+        const preset = btn.getAttribute("data-preset");
+        const res = await fetch(`/api/v1/preset/${preset}`, { method: "POST" });
+        if (res.ok) {
+          const data = await res.json();
+          document.getElementById("current-preset-badge").textContent = data.preset.name || preset;
+          fetchStatus();
+        }
+      });
+    });
+
+    // 截图保存
+    document.getElementById("btn-snapshot").addEventListener("click", () => {
+      const link = document.createElement("a");
+      link.download = `zapswap-${Date.now()}.jpg`;
+      link.href = canvasEl.toDataURL("image/jpeg", 0.95);
+      link.click();
+    });
+  </script>
+</body>
+</html>

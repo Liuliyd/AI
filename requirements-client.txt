@@ -1,0 +1,9 @@
+# ZapSwap 本地客户端轻量依赖清单
+opencv-python>=4.8.0
+websockets>=12.0
+requests>=2.31.0
+numpy>=1.24.0
+
+# 可选音频与虚拟摄像头支持
+sounddevice>=0.4.6
+pyvirtualcam>=0.10.0
